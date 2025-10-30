@@ -1,5 +1,6 @@
 from io import BytesIO
 from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from telegram.constants import ParseMode
 from telegram.ext import (
     ContextTypes,
     ConversationHandler,
@@ -11,25 +12,31 @@ from .client import FriendAPIClient
 
 (PHOTO, NAME, PROFESSION, DESCRIPTION) = range(4)
 
-skip_keyboard = ReplyKeyboardMarkup([["Пропустити"]], one_time_keyboard=True)
+skip_keyboard = ReplyKeyboardMarkup([["Skip"]], one_time_keyboard=True)
+
+ADD_FRIEND_BUTTON_TEXT = "Add Friend 🤝"
 
 
 async def addfriend_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Починає розмову /addfriend та питає фото"""
+    """Starts the /addfriend conversation and asks for a photo."""
     await update.message.reply_text(
-        "Додаємо нового друга!\n"
-        "Будь ласка, надішліть мені його фото"
+        "Great, let's add a new friend! 🤝\n"
+        "Please send me their photo.",
+
+        reply_markup=ReplyKeyboardRemove()
     )
     return PHOTO
 
 
 async def received_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Отримує фото, зберігає його та питає ім'я"""
+    """Receives photo, stores it, and asks for a name"""
     if not update.message.photo:
-        await update.message.reply_text("Error. Будь ласка, надішліть фото")
+        await update.message.reply_text("That doesn't look like a photo. Please send a photo")
         return PHOTO
 
+
     photo_file = await update.message.photo[-1].get_file()
+
 
     photo_bytes_io = BytesIO()
     await photo_file.download_to_memory(photo_bytes_io)
@@ -38,85 +45,106 @@ async def received_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     context.user_data['photo'] = photo_bytes_io
 
     await update.message.reply_text(
-        "Фото отримав! \nТепер введіть ім'я:"
+        "Got the photo! \nNow, please enter their name:"
     )
     return NAME
 
 
 async def received_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Отримує ім'я, зберігає та питає професію"""
+    """Receives name, stores it, and asks for profession."""
     context.user_data['name'] = update.message.text
     await update.message.reply_text(
-        f"Ім'я: {update.message.text}\n"
-        "Тепер введіть професію (наприклад, 'Data Scientist' або 'Прибиральник'):"
+        f"Name: {update.message.text}\n"
+        "Now, enter their profession (e.g., 'Data Scientist' or 'Baker'):"
     )
     return PROFESSION
 
 
 async def received_profession(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Отримує професію, питає опис (опціонально)"""
+    """Receives profession, asks for optional description"""
     context.user_data['profession'] = update.message.text
     await update.message.reply_text(
-        f"Професія: {update.message.text}\n"
-        "Додайте короткий опис (або натисніть 'Пропустити')",
+        f"Profession: {update.message.text}\n"
+        "One last step: add a short description (or press 'Skip')",
         reply_markup=skip_keyboard,
     )
     return DESCRIPTION
 
 
 async def received_description(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Отримує опис (або пропуск) та створює друга"""
+    """Receives description (or skip) and creates the friend"""
     text = update.message.text
-    if text != "Пропустити":
+    if text != "Skip":
         context.user_data['description'] = text
     else:
         context.user_data['description'] = None
 
     await update.message.reply_text(
-        "Дякую! Збираю дані та відправляю на сервер...",
+        "Thank you! Compiling data and sending to the server...",
         reply_markup=ReplyKeyboardRemove(),
     )
 
+
     client: FriendAPIClient = context.bot_data['api_client']
+
 
     name = context.user_data['name']
     profession = context.user_data['profession']
     description = context.user_data.get('description')
     photo_bytes = context.user_data['photo']
+    telegram_user_id = update.effective_user.id
+
 
     new_friend = await client.create_friend(
         name=name,
         profession=profession,
         photo_bytes=photo_bytes,
+        telegram_user_id=telegram_user_id,
         description=description
     )
 
     if new_friend:
+
         await update.message.reply_text(
-            f"оК! Друга '{new_friend['name']}' додано з ID:\n"
-            f"{new_friend['id']}"
+            f"Success! Friend '{new_friend['name']}' was added\n"
+            f"ID: <code>{new_friend['id']}</code>",
+            parse_mode=ParseMode.HTML
         )
     else:
         await update.message.reply_text(
-            "Сталася помилка під час збереження "
-            "Спробуйте пізніше або перевірте консоль бекенду"
+            "Oops, an error occurred while saving "
+            "Please try again later or check the backend console"
         )
 
+
     context.user_data.clear()
+
+
+    from .main import send_start_menu
+    await send_start_menu(update)
+
     return ConversationHandler.END
 
 
 async def cancel_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Скасовує поточну розмову"""
+    """Cancels the current conversation"""
     context.user_data.clear()
     await update.message.reply_text(
-        "Дію скасовано", reply_markup=ReplyKeyboardRemove()
+        "Action cancelled.", reply_markup=ReplyKeyboardRemove()
     )
+
+
+    from .main import send_start_menu
+    await send_start_menu(update)
+
     return ConversationHandler.END
 
 
 add_friend_conv_handler = ConversationHandler(
-    entry_points=[CommandHandler("addfriend", addfriend_start)],
+    entry_points=[
+        CommandHandler("addfriend", addfriend_start),
+        MessageHandler(filters.Text(ADD_FRIEND_BUTTON_TEXT), addfriend_start)
+    ],
     states={
         PHOTO: [MessageHandler(filters.PHOTO, received_photo)],
         NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, received_name)],

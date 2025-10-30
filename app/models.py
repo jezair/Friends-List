@@ -1,8 +1,7 @@
 import uuid
-from sqlalchemy import create_engine, Column, String
+from sqlalchemy import create_engine, Column, String, BigInteger
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from sqlalchemy.types import UUID as SQLAlchemyUUID
-
 
 SQLALCHEMY_DATABASE_URL = "sqlite:///./app.db"
 engine = create_engine(
@@ -11,8 +10,10 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+
 class Base(DeclarativeBase):
     pass
+
 
 class Friend(Base):
     __tablename__ = "friends"
@@ -21,7 +22,10 @@ class Friend(Base):
     name = Column(String, nullable=False)
     profession = Column(String, nullable=False)
     profession_description = Column(String, nullable=True)
-    photo_url = Column(String, nullable=False) # URL-шлях до фото
+
+    telegram_user_id = Column(BigInteger, index=True, nullable=False)
+
+    photo_url = Column(String, nullable=False)
 
 def create_db_and_tables():
     Base.metadata.create_all(bind=engine)
