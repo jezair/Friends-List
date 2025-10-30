@@ -13,3 +13,9 @@ class FriendRead(FriendBase):
     photo_url: str
 
     model_config = ConfigDict(from_attributes=True)
+
+class QuestionRequest(BaseModel):
+    question: str
+
+class AnswerResponse(BaseModel):
+    answer: str

@@ -107,3 +107,26 @@ class FriendAPIClient:
         except httpx.HTTPStatusError as e:
             print(f"API Error downloading photo {photo_path}: {e}")
             return None
+
+    async def ask_friend_question(
+            self,
+            friend_id: str,
+            question: str
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Sends queries to the backend LLM endpoint
+        """
+        payload = {"question": question}
+        try:
+            response = await self.client.post(
+                f"/friends/{friend_id}/ask",
+                json=payload
+            )
+            response.raise_for_status()
+            return response.json()
+        except httpx.HTTPStatusError as e:
+            print(f"Error API [POST /friends/{friend_id}/ask]: {e.response.text}")
+            return None
+        except httpx.RequestError as e:
+            print(f"Connection error [POST /friends/{friend_id}/ask]: {e}")
+            return None

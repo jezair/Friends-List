@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from . import models, schemas
 from .models import SessionLocal, create_db_and_tables
 
+from services import llm
+
 # --- Setup ---
 
 MEDIA_DIRECTORY = Path("media")
@@ -156,12 +158,38 @@ def get_one_friend(
 ):
     """
     Get a single friend by their ID
-    (Note: This is public, doesn't check user ownership)
     """
     db_friend = db_get_friend(db, friend_id=id)
     if db_friend is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Friend not found")
     return db_friend
+
+@app.post("/friends/{id}/ask", response_model=schemas.AnswerResponse)
+async def ask_friend_question(
+    id: uuid.UUID,
+    request: schemas.QuestionRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Ask questions about your friend's profession via LLM
+    """
+    db_friend = db_get_friend(db, friend_id=id)
+    if db_friend is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No friends found")
+
+    try:
+        answer = await llm.generate_answer(
+            profession=db_friend.profession,
+            description=db_friend.profession_description,
+            question=request.question
+        )
+        return schemas.AnswerResponse(answer=answer)
+    except Exception as e:
+        print(f"LLM service error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Помилка сервісу ШІ: {e}"
+        )
 
 @app.get("/")
 def read_root():

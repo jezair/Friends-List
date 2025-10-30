@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from typing import cast
 
 from telegram import Update, ReplyKeyboardMarkup
-from telegram.constants import ParseMode
+from telegram.constants import ParseMode, ChatAction
 from telegram.ext import (
     Application,
     ApplicationBuilder,
@@ -16,6 +16,7 @@ from telegram.ext import (
 
 from .client import FriendAPIClient
 from .conversation import add_friend_conv_handler, ADD_FRIEND_BUTTON_TEXT
+
 
 # --- Setup ---
 
@@ -63,7 +64,6 @@ async def list_friends_command(update: Update, context: ContextTypes.DEFAULT_TYP
     """Handler for the 'My Friends' button or /list command."""
     client: FriendAPIClient = context.bot_data['api_client']
 
-    # UPDATED: Get user-specific friends
     friends = await client.get_my_friends(update.effective_user.id)
 
     if not friends:
@@ -102,7 +102,7 @@ async def friend_detail_command(update: Update, context: ContextTypes.DEFAULT_TY
     friend = await client.get_friend(friend_id)
 
     if not friend:
-        await update.message.reply_text(f"❌ Friend with ID <code>{friend_id}</code> not found.",
+        await update.message.reply_text(f"Friend with ID <code>{friend_id}</code> not found.",
                                         parse_mode=ParseMode.HTML)
         return
 
@@ -110,7 +110,7 @@ async def friend_detail_command(update: Update, context: ContextTypes.DEFAULT_TY
     photo_bytes = await client.get_photo_bytes(photo_path)
 
     if not photo_bytes:
-        await update.message.reply_text(f"❌ Failed to load photo for {friend['name']}.")
+        await update.message.reply_text(f"Failed to load photo for {friend['name']}.")
         return
 
     description = friend.get('profession_description') or "<i>No description</i>"
@@ -130,24 +130,56 @@ async def friend_detail_command(update: Update, context: ContextTypes.DEFAULT_TY
     await send_start_menu(update)
 
 
+async def ask_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Processor command /ask <id> <question>
+    """
+    client: FriendAPIClient = context.bot_data['api_client']
+
+    if len(context.args) < 2:
+        await update.message.reply_text(
+            "Incorrect format\n"
+            "Example: '/ask <id> What are the main challenges in this profession?'",
+            parse_mode=ParseMode.MARKDOWN_V2
+        )
+        return
+
+    friend_id = context.args[0]
+    question = " ".join(context.args[1:])
+
+    await context.bot.send_chat_action(
+        chat_id=update.effective_chat.id,
+        action=ChatAction.TYPING
+    )
+
+    response_data = await client.ask_friend_question(friend_id, question)
+
+    if response_data and "answer" in response_data:
+        answer = response_data['answer']
+        await update.message.reply_text(f"AI response:\n\n{answer}")
+    else:
+        await update.message.reply_text("No response was received. "
+                                        "Check your friend's ID and the status of the backend.")
+
+
 # --- Application Setup ---
 
 async def post_init(app: Application):
-    """Initializes the API client after startup."""
+    """Initializes the API client after startup"""
     base_url = cast(str, app.bot_data["backend_base_url"])
     app.bot_data['api_client'] = FriendAPIClient(base_url=base_url)
     print("Bot started, API client created.")
 
 
 async def post_shutdown(app: Application):
-    """Closes the API client on shutdown."""
+    """Closes the API client on shutdown"""
     if 'api_client' in app.bot_data:
         await app.bot_data['api_client'].close()
         print("API client closed.")
 
 
 def main():
-    """Main function to run the bot."""
+    """Main function to run the bot"""
     print("Starting bot...")
 
     app = (
@@ -166,6 +198,7 @@ def main():
 
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("friend", friend_detail_command))
+    app.add_handler(CommandHandler("ask", ask_command))
 
     app.add_handler(MessageHandler(
         filters.Text(LIST_FRIENDS_BUTTON_TEXT),
