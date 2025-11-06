@@ -53,9 +53,9 @@ You must run **two processes simultaneously** in two separate terminals.
 1.  **Prepare Environment**
     * Create and activate a virtual environment:
         ```bash
-        python -m venv venv
-        source venv/bin/activate  # macOS/Linux
-        # venv\Scripts\activate   # Windows
+        python -m .venv .venv
+        source .venv/bin/activate  # macOS/Linux
+        .venv\Scripts\activate   # Windows
         ```
     * Install dependencies:
         ```bash
@@ -86,3 +86,20 @@ You must run **two processes simultaneously** in two separate terminals.
     * Use the "Add Friend" button.
     * Use the "My Friends" button.
     * Use the `/friend <id
+
+## Level 3: Testing (Pytest) 
+
+The project includes a set of `pytest` tests to verify the key functionality of the FastAPI backend. 
+
+### Configuration 
+
+The tests use a separate, isolated database `test.db`, which is created and deleted automatically.
+
+1. Make sure you have installed all dependencies, including test dependencies: 
+    ```bash 
+    pip install -r requirements.txt 
+    ``` 
+
+### Running Tests From the project root directory (`friend_service/`), simply run the command:  
+    ```bash 
+    pytest
