@@ -103,3 +103,12 @@ The tests use a separate, isolated database `test.db`, which is created and dele
 ### Running Tests From the project root directory (`friend_service/`), simply run the command:  
     ```bash 
     pytest
+    ```
+
+## Level 4: Docker 
+
+Build and run the containers:
+
+    ```bash 
+    docker compose up --build
+    ```
