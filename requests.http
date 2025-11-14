@@ -1,0 +1,58 @@
+@host = http://localhost:8000
+@friend_id = <insert_id_of_created_friend>
+
+### =================================
+### 1. Get a list of ALL friends
+### =================================
+
+GET {{host}}/friends
+Accept: application/json
+
+### =================================
+### 2. Make a new friend
+### =================================
+
+POST {{host}}/friends
+Content-Type: multipart/form-data; boundary=boundary123
+
+--boundary123
+Content-Disposition: form-data; name="name"
+
+Docker Dan
+--boundary123
+Content-Disposition: form-data; name="profession"
+
+Container Captain
+--boundary123
+Content-Disposition: form-data; name="telegram_user_id"
+
+987654321
+--boundary123
+Content-Disposition: form-data; name="profession_description"
+
+Manages containers
+--boundary123
+Content-Disposition: form-data; name="photo"; filename="alice.jpg"
+Content-Type: image/jpeg
+
+< ./alice.jpg
+
+--boundary123--
+
+### =================================
+### 3. Get one friend (requires @friend_id)
+### =================================
+
+GET {{host}}/friends/{{friend_id}}
+Accept: application/json
+
+### =================================
+### 4. Ask LLM a question (requires @friend_id)
+### =================================
+
+POST {{host}}/friends/{{friend_id}}/ask
+Content-Type: application/json
+
+{
+  "question": "What are the main problems in this profession?"
+}
